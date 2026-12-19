@@ -85,6 +85,8 @@
 };
 &{/aliases} {
 	/delete-property/ serial1;
+	/* sprd-i2c numbers its adapter from this alias (stock: i2c1). */
+	i2c1 = &{/soc/ap-apb-bus/i2c@24300000};
 };
 
 /*
