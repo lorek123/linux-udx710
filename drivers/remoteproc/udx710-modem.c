@@ -16,6 +16,7 @@
 #define MODEM_CORES 3
 #define MODEM_IMAGES 9
 #define IRAM_WORDS 49
+#define MECP_STUB_OFFSET 0xd0
 
 struct modem_core {
 	u32 shutdown, sleep, reset, reset_mask, sys_mask, extra;
@@ -92,7 +93,8 @@ static int modem_hold(struct rproc *rproc)
 static int modem_check_image(struct udx710_modem *m, unsigned int i,
 			     const struct firmware *fw)
 {
-	u32 entry;
+	u32 entry, code, count, target, j, stub_words[IRAM_WORDS];
+	bool have_stub = false;
 
 	if (!fw->size || fw->size > resource_size(&m->image[i]))
 		return -EFBIG;
@@ -101,16 +103,48 @@ static int modem_check_image(struct udx710_modem *m, unsigned int i,
 		return -ENOEXEC;
 	if (i >= MODEM_CORES)
 		return 0;
-	/* Original MECP header and ARM reset vectors, after SCI extraction. */
-	if (fw->size < 0x60c || memcmp(fw->data, "MECPV1.0", 8) ||
-	    get_unaligned_le32(fw->data + 8) != 0x600 ||
-	    get_unaligned_le32(fw->data + 0x600) != 0xe59ff000 ||
-	    get_unaligned_le32(fw->data + 0x604) != 0xe59ff000)
+	/* Original MECP header, after SCI extraction. */
+	if (fw->size < MECP_STUB_OFFSET + 4 + IRAM_WORDS * 4 ||
+	    memcmp(fw->data, "MECPV1.0", 8) ||
+	    get_unaligned_le32(fw->data + 8) != 0x600)
 		return -ENOEXEC;
-	entry = get_unaligned_le32(fw->data + 0x608);
+	/*
+	 * The header carries this build's IRAM boot stub (word count, then
+	 * code ending in "ldr pc, [pc, #-4]" and the target). Builds differ in
+	 * where the ARM vectors sit (SY108: +0x600, L70MB modem: +0x1acc), so
+	 * use the image's own stub and check the vectors at its target. Fall
+	 * back to the devicetree stub and +0x600 when the header has none.
+	 */
+	code = 0x600;
+	count = get_unaligned_le32(fw->data + MECP_STUB_OFFSET);
+	if (count >= 2 && count <= IRAM_WORDS) {
+		const u8 *stub = fw->data + MECP_STUB_OFFSET + 4;
+
+		for (j = 0; j + 1 < count; j++) {
+			if (get_unaligned_le32(stub + j * 4) != 0xe51ff004)
+				continue;
+			target = get_unaligned_le32(stub + j * 4 + 4);
+			if (target < m->image[i].start ||
+			    target - m->image[i].start > fw->size - 12 || (target & 3))
+				return -ENOEXEC;
+			code = target - m->image[i].start;
+			for (j = 0; j < IRAM_WORDS; j++)
+				stub_words[j] = j < count ?
+					get_unaligned_le32(stub + j * 4) : 0;
+			have_stub = true;
+			break;
+		}
+	}
+	if (code > fw->size - 12 ||
+	    get_unaligned_le32(fw->data + code) != 0xe59ff000 ||
+	    get_unaligned_le32(fw->data + code + 4) != 0xe59ff000)
+		return -ENOEXEC;
+	entry = get_unaligned_le32(fw->data + code + 8);
 	if (entry < m->image[i].start ||
 	    entry - m->image[i].start >= fw->size || (entry & 3))
 		return -ENOEXEC;
+	if (have_stub)
+		memcpy(m->iram_data[i], stub_words, sizeof(stub_words));
 	return 0;
 }
 
