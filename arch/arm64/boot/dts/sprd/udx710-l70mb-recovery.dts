@@ -2,3 +2,16 @@
 /* L70MB independent RAM Recovery: the SY108 recovery description plus the L70MB board differences. */
 #include "udx710-sy108-recovery.dts"
 #include "udx710-l70mb.dtsi"
+
+/*
+ * Recovery needs neither Wi-Fi nor the charger driver. The first Recovery boot on the L70MB
+ * went silent after U-Boot (no USB); the SoC PCIe controller (unused on the SY108, so this
+ * driver had never run on this SoC) is the prime suspect. Keep both out of Recovery.
+ */
+&{/soc/ipa-bus/pcie0@2b100000} {
+	status = "disabled";
+};
+
+&{/soc/ap-apb-bus/i2c@24300000} {
+	status = "disabled";
+};
