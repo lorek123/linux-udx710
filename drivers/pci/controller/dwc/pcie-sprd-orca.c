@@ -21,6 +21,8 @@
 
 #include "pcie-designware.h"
 
+#define ORCA_PCIE_DBI2_OFFSET 0x8000
+#define ORCA_PCIE_ATU_OFFSET 0x18000
 #define ORCA_PCIE_GEN_CTRL3 0xe58
 #define ORCA_PCIE_LTSSM_EN BIT(0)
 #define ORCA_PCIE_L1_AUXCLK_EN BIT(8)
@@ -460,6 +462,7 @@ static int orca_pcie_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 	struct orca_pcie *pcie;
+	struct resource *res;
 	unsigned int i;
 	int ret;
 	u32 vectors;
@@ -503,6 +506,23 @@ static int orca_pcie_probe(struct platform_device *pdev)
 		return dev_err_probe(dev, ret ?: -EINVAL,
 				     "missing MSI interrupt\n");
 	pcie->pci.pp.msi_irq[0] = ret;
+	/*
+	 * This DWC 5.20a instance compresses the CS2/ATU address bits into the
+	 * 1 MiB DBI window: DBI2 at +0x8000 and the unrolled iATU at +0x18000
+	 * (as in the BSP's PCIE_GET_ATU_OUTB_UNR_REG_OFFSET), not the generic
+	 * +1 MiB/+3 MiB that would fall outside the mapped "dbi" region.
+	 */
+	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "dbi");
+	pcie->pci.dbi_base = devm_pci_remap_cfg_resource(dev, res);
+	if (IS_ERR(pcie->pci.dbi_base))
+		return PTR_ERR(pcie->pci.dbi_base);
+	pcie->pci.dbi_phys_addr = res->start;
+	if (resource_size(res) < ORCA_PCIE_ATU_OFFSET + SZ_4K)
+		return dev_err_probe(dev, -EINVAL, "DBI window too small\n");
+	pcie->pci.dbi_base2 = pcie->pci.dbi_base + ORCA_PCIE_DBI2_OFFSET;
+	pcie->pci.atu_base = pcie->pci.dbi_base + ORCA_PCIE_ATU_OFFSET;
+	pcie->pci.atu_phys_addr = res->start + ORCA_PCIE_ATU_OFFSET;
+	pcie->pci.atu_size = SZ_4K;
 	platform_set_drvdata(pdev, pcie);
 	return dw_pcie_host_init(&pcie->pci.pp);
 }
