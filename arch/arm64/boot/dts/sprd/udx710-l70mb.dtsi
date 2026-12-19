@@ -11,7 +11,8 @@
 	model = "L70MB 5G MiFi (UDX710)";
 	compatible = "yx,l70mb", "sprd,udx710";
 
-	/* Vendor battery node: 4000 mAh, 4.4 V CV, 240 mA termination. */
+	/* Vendor battery node: 4000 mAh, 4.4 V CV, 240 mA termination; the OCV
+	 * and resistance tables are the stock ones (stock DT /battery). */
 	battery: battery {
 		compatible = "simple-battery";
 		device-chemistry = "lithium-ion-polymer";
@@ -20,6 +21,15 @@
 		constant-charge-current-max-microamp = <2000000>;
 		charge-term-current-microamp = <240000>;
 		voltage-min-design-microvolt = <3420000>;
+		factory-internal-resistance-micro-ohms = <147000>;
+		ocv-capacity-celsius = <25>;
+		ocv-capacity-table-0 = <4310000 100 4280000 95 4263000 90 4249000 85
+					4215000 80 4181000 75 4147000 70 4113000 65
+					4079000 60 4045000 55 4011000 50 3997000 45
+					3943000 40 3909000 35 3875000 30 3841000 25
+					3807000 20 3773000 15 3739000 10 3710000 5
+					3390000 0>;
+		resistance-temp-table = <45 100 25 100 10 483 0 680 (-10) 789 (-20) 816>;
 	};
 
 	/* Stock gpio-leds; active high on the AP GPIO controller. */
@@ -160,5 +170,15 @@
 		monitored-battery = <&battery>;
 		/* Until USB type detection is verified: stay within an SDP port's budget. */
 		input-current-limit-microamp = <500000>;
+	};
+};
+
+/* SC2730 fuel gauge (coulomb counter), as on stock: 5 mOhm sense resistor
+ * (stock sprd,calib-resistance-real), stock battery tables above. */
+&sc2730 {
+	fgu@c00 {
+		monitored-battery = <&battery>;
+		sprd,calib-resistance-micro-ohms = <5000>;
+		status = "okay";
 	};
 };
