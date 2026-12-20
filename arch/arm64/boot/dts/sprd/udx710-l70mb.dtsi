@@ -11,12 +11,13 @@
 	model = "L70MB 5G MiFi (UDX710)";
 	compatible = "yx,l70mb", "sprd,udx710";
 
-	/* Vendor battery node: 4000 mAh, 4.4 V CV, 240 mA termination; the OCV
-	 * and resistance tables are the stock ones (stock DT /battery). */
+	/* Vendor battery node with 4.4 V CV, 240 mA termination and the stock OCV
+	 * and resistance tables (stock DT /battery). The cell (ELS80) is labelled
+	 * 6100 mAh but 19.25 Wh, which is 5000 mAh at 3.85 V; stock said 4000. */
 	battery: battery {
 		compatible = "simple-battery";
 		device-chemistry = "lithium-ion-polymer";
-		charge-full-design-microamp-hours = <4000000>;
+		charge-full-design-microamp-hours = <5000000>;
 		constant-charge-voltage-max-microvolt = <4400000>;
 		constant-charge-current-max-microamp = <2000000>;
 		charge-term-current-microamp = <240000>;
