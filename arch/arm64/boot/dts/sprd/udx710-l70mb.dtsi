@@ -156,9 +156,21 @@
 	};
 };
 
-/* Wi-Fi: AIC8800D80 (a69c:8d80) on the PCIe root port, as on the stock system. */
+/* Wi-Fi: AIC8800D80 (a69c:8d80) on the PCIe root port, as on the stock system.
+ * Both ends support L0s and L1; only L1 was measured (9 mA saved, about 22 %
+ * less TX throughput), so L0s stays off. udx-battery-guard enables L1 on
+ * battery only. */
 &{/soc/ipa-bus/pcie0@2b100000} {
 	status = "okay";
+
+	pcie@0,0 {
+		device_type = "pci";
+		reg = <0x0 0x0 0x0 0x0 0x0>;
+		#address-cells = <3>;
+		#size-cells = <2>;
+		ranges;
+		aspm-no-l0s;
+	};
 };
 
 /* Charger: ETA6963 at 0x6b, register-compatible with the BQ25601 (REG01/05/06/07
