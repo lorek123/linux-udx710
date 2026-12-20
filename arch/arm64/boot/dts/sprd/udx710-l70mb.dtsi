@@ -181,4 +181,22 @@
 		sprd,calib-resistance-micro-ohms = <5000>;
 		status = "okay";
 	};
+
+	/* The battery status LED is the PMIC breathing-light RGB LED (stock
+	 * led_config.json group_bat sc27xx:red/green/blue). */
+	led-controller@180 {
+		status = "okay";
+
+		led@0 {
+			label = "sc27xx:red";
+		};
+
+		led@1 {
+			label = "sc27xx:green";
+		};
+
+		led@2 {
+			label = "sc27xx:blue";
+		};
+	};
 };
