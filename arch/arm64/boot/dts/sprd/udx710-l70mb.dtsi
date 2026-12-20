@@ -188,15 +188,15 @@
 		status = "okay";
 
 		led@0 {
-			label = "sc27xx:red";
+			label = "red";
 		};
 
 		led@1 {
-			label = "sc27xx:green";
+			label = "green";
 		};
 
 		led@2 {
-			label = "sc27xx:blue";
+			label = "blue";
 		};
 	};
 };
