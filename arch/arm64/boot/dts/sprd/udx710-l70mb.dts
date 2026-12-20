@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* L70MB Main: the SY108 main system description plus the L70MB board differences. */
+#include "udx710-sy108.dts"
+#include "udx710-l70mb.dtsi"

@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* L70MB independent RAM Recovery: the SY108 recovery description plus the L70MB board differences. */
+#include "udx710-sy108-recovery.dts"
+#include "udx710-l70mb.dtsi"

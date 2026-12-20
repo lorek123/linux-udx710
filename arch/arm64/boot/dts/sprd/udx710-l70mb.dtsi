@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * L70MB 5G MiFi (board UDX710_4h10, OEM YX-TM70): differences from the SY108.
+ * Included after udx710-sy108.dts / udx710-sy108-recovery.dts.
+ * Sources: stock vendor DTB (boot volume), live reads of the running stock system.
+ */
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+
+/ {
+	model = "L70MB 5G MiFi (UDX710)";
+	compatible = "yx,l70mb", "sprd,udx710";
+
+	/* Vendor battery node: 4000 mAh, 4.4 V CV, 240 mA termination. */
+	battery: battery {
+		compatible = "simple-battery";
+		device-chemistry = "lithium-ion-polymer";
+		charge-full-design-microamp-hours = <4000000>;
+		constant-charge-voltage-max-microvolt = <4400000>;
+		constant-charge-current-max-microamp = <2000000>;
+		charge-term-current-microamp = <240000>;
+		voltage-min-design-microvolt = <3420000>;
+	};
+
+	/* Stock gpio-leds; active high on the AP GPIO controller. */
+	leds {
+		compatible = "gpio-leds";
+		led-wifi {
+			label = "l70mb:blue:wifi";
+			gpios = <&gpio 37 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+		led-green4 {
+			label = "l70mb:green:signal4";
+			gpios = <&gpio 33 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+		led-red4 {
+			label = "l70mb:red:signal4";
+			gpios = <&gpio 34 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+		led-green5 {
+			label = "l70mb:green:signal5";
+			gpios = <&gpio 35 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+		led-red5 {
+			label = "l70mb:red:signal5";
+			gpios = <&gpio 76 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+	};
+
+	/* Only the keys the stock key_config.json acts on (power 0x74, WPS 0x44,
+	 * pinhole reset 0x3b); the other stock entries are template leftovers. */
+	keys {
+		compatible = "gpio-keys";
+		key-power {
+			label = "power";
+			linux,code = <KEY_POWER>;
+			gpios = <&sc2730_eic 1 GPIO_ACTIVE_LOW>;
+			debounce-interval = <2>;
+			wakeup-source;
+		};
+		key-wps {
+			label = "wps";
+			linux,code = <KEY_WPS_BUTTON>;
+			gpios = <&gpio 9 GPIO_ACTIVE_LOW>;
+			debounce-interval = <2>;
+		};
+		key-reset {
+			label = "reset";
+			linux,code = <KEY_RESTART>;
+			gpios = <&gpio 13 GPIO_ACTIVE_LOW>;
+			debounce-interval = <2>;
+		};
+	};
+};
+
+/* No board MCU on the L70MB (the SY108 has one on the AON UART). */
+&{/soc/aon-bus/serial@620e0000} {
+	status = "disabled";
+	/delete-node/ mcu;
+};
+&{/aliases} {
+	/delete-property/ serial1;
+};
+
+/*
+ * NAND: ECC comes from the driver's ID table (strength 4 on this board's chip; the
+ * driver returns -EINVAL if the DT disagrees), so drop the SY108's forced strength 8.
+ * Partition table of the L70MB (trustos/trustosbak are 1 MiB here, 128 KiB on the
+ * SY108). Only ubipac is writable from Linux: boot-chain updates go through the
+ * boot ROM path, never through a running system.
+ */
+&{/soc/ap-ahb-bus/nand-controller@21300000/nand@0} {
+	/delete-property/ nand-ecc-strength;
+	/delete-node/ partitions;
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		partition@0 {
+			label = "splloader";
+			reg = <0x0 0x40000>;
+			read-only;
+		};
+		partition@40000 {
+			label = "uboot";
+			reg = <0x40000 0x140000>;
+			read-only;
+		};
+		partition@180000 {
+			label = "sml";
+			reg = <0x180000 0xc0000>;
+			read-only;
+		};
+		partition@240000 {
+			label = "trustos";
+			reg = <0x240000 0x100000>;
+			read-only;
+		};
+		partition@340000 {
+			label = "ubootbak";
+			reg = <0x340000 0x140000>;
+			read-only;
+		};
+		partition@480000 {
+			label = "smlbak";
+			reg = <0x480000 0xc0000>;
+			read-only;
+		};
+		partition@540000 {
+			label = "trustosbak";
+			reg = <0x540000 0x100000>;
+			read-only;
+		};
+		partition@640000 {
+			label = "ubipac";
+			reg = <0x640000 0xf9c0000>;
+		};
+	};
+};
+
+/* Wi-Fi: AIC8800D80 (a69c:8d80) on the PCIe root port, as on the stock system. */
+&{/soc/ipa-bus/pcie0@2b100000} {
+	status = "okay";
+};
+
+/* Charger: ETA6963 at 0x6b, register-compatible with the BQ25601 (REG01/05/06/07
+ * read back equal to the bq2560x defaults on the live device). */
+&{/soc/ap-apb-bus/i2c@24300000} {
+	status = "okay";
+	charger@6b {
+		compatible = "ti,bq25601";
+		reg = <0x6b>;
+		monitored-battery = <&battery>;
+		/* Until USB type detection is verified: stay within an SDP port's budget. */
+		input-current-limit-microamp = <500000>;
+	};
+};
