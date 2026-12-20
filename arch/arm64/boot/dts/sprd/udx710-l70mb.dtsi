@@ -36,7 +36,7 @@
 	leds {
 		compatible = "gpio-leds";
 		led-wifi {
-			label = "l70mb:blue:wifi";
+			label = "l70mb:green:wifi";
 			gpios = <&gpio 37 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 		};
